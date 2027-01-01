@@ -33,6 +33,7 @@ static uint8_t       fgPix, bgPix;
 static bool usePots = false;
 static bool p1Up, p1Down, p2Up, p2Down;
 static int  soundFrames = 0;
+static bool waiting = true;     // al encender: 0-0 y sin bola hasta la primera tecla
 
 // **************************************************************************************************
 void IRAM_ATTR drawScanline(void * arg, uint8_t * dest, int scanLine)
@@ -109,7 +110,10 @@ static void readControls()
   while (kbd->virtualKeyAvailable()) {
     bool down;
     VirtualKey vk = kbd->getNextVirtualKey(&down, 0);
-    if (vk != VirtualKey::VK_NONE) onKey(vk, down);
+    if (vk != VirtualKey::VK_NONE) {
+      if (down) waiting = false;
+      onKey(vk, down);
+    }
   }
 
   float p1 = emu.paddle(0), p2 = emu.paddle(1);
@@ -153,6 +157,7 @@ void setup()
 
   emu.reset();
   emu.snapshot(scenes[0]);
+  scenes[0].ballVisible = false;
 
   DisplayController.begin();
   DisplayController.setScanlinesPerCallBack(scanlinesPerCallback);
@@ -175,8 +180,9 @@ void loop()
   if (soundFrames > 0 && --soundFrames == 0) square.enable(false);
 
   readControls();
-  const telstar::Sound s = emu.update();
+  const telstar::Sound s = waiting ? telstar::SND_NONE : emu.update();
   if (s != telstar::SND_NONE) beep(s);
 
   emu.snapshot(scenes[back]);
+  if (waiting) scenes[back].ballVisible = false;
 }
